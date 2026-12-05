@@ -1,0 +1,5 @@
+# Downloaded each run by tools/fetch-data.sh
+data/
+# Minecraft block textures used for the banner: keep them out of the public repo
+tools/textures.json
+.DS_Store

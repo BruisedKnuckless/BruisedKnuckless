@@ -1,0 +1,7 @@
+{
+  "JavaScript": "javascript", "TypeScript": "typescript", "HTML": "html5", "CSS": "css3",
+  "Python": "python", "Java": "java", "C": "c", "C++": "cplusplus", "C#": "csharp",
+  "PHP": "php", "Swift": "swift", "Kotlin": "kotlin", "Go": "go", "Rust": "rust",
+  "Ruby": "ruby", "Dart": "dart", "Shell": "bash", "Jupyter Notebook": "jupyter",
+  "SCSS": "sass", "Vue": "vuejs", "Svelte": "svelte", "Dockerfile": "docker", "Lua": "lua", "R": "r"
+}
