@@ -114,6 +114,38 @@ Svg.prototype.xpBar = function (x, y, w, frac) {
   for (let s = x + 10; s < x + w - 2; s += 10) this.rect(s, y + 1, 1, 3, 0x000000);   // segment notches
 };
 
+// Minecraft health hearts: a row of 10, each worth 10%, with half hearts. Each heart bounces a pixel or two
+// in turn, so a wave runs along the row (switched off for people who ask their system for reduced motion).
+const HEART = ['.###.###.', '#rrr#rrr#', '#rwprrrr#', '#rprrrrd#', '.#rrrrd#.', '..#rrd#..', '...#d#...', '....#....'];
+const HEART_COLOURS = { '#': 0x1a0606, r: 0xe8211f, d: 0xa30d0d, w: 0xffffff, p: 0xff8a8a };
+function heartSymbols(svg) {
+  if (svg.hasHearts) return; svg.hasHearts = true;
+  const sym = (id, fill) => {
+    let d = {};
+    HEART.forEach((row, y) => { for (let x = 0; x < 9; x++) {
+      const ch = row[x]; if (ch === '.') continue;
+      const c = ch === '#' ? HEART_COLOURS['#'] : fill(x) ? HEART_COLOURS[ch] : 0x3a2626;
+      (d[c] = d[c] || []).push(`M${x} ${y}h1v1h-1z`);
+    } });
+    svg.defs.push(`<symbol id="${id}" viewBox="0 0 9 8">` + Object.keys(d).map(c => `<path fill="${hex(+c)}" d="${d[c].join('')}"/>`).join('') + '</symbol>');
+  };
+  sym('heart-full', () => true); sym('heart-half', x => x <= 4); sym('heart-empty', () => false);
+  svg.defs.push(`<style>
+@keyframes heartbeat { 0% { transform: translateY(0) } 4% { transform: translateY(-2px) } 8% { transform: translateY(-4px) } 12% { transform: translateY(-2px) } 16%, 100% { transform: translateY(0) } }
+.heart { animation: heartbeat 2.4s step-end infinite; }
+@media (prefers-reduced-motion: reduce) { .heart { animation: none; } }
+</style>`);
+}
+Svg.prototype.hearts = function (x, y, pct, row) {
+  heartSymbols(this);
+  let halves = Math.round(pct / 5); if (pct > 0 && halves === 0) halves = 1;   // anything used gets at least half a heart
+  for (let i = 0; i < 10; i++) {
+    const kind = halves >= 2 * (i + 1) ? 'full' : halves === 2 * i + 1 ? 'half' : 'empty';
+    const delay = (i * 0.08 + row * 0.16 - 2.4).toFixed(2);
+    this.parts.push(`<g class="heart" style="animation-delay:${delay}s"><use href="#heart-${kind}" x="${x + i * 16}" y="${y}" width="18" height="16"/></g>`);
+  }
+};
+
 // Item sprites from tools/items.json -> <symbol>s; one path per colour
 function itemSymbols(svg) {
   const items = JSON.parse(read('tools/items.json'));
@@ -212,7 +244,7 @@ function languagesPanel(d) {
     if (logo) svg.parts.push(embedLogo(logo, 10, y + 2, 14, 'lang' + i));
     else svg.text(l[0][0], 17, y + 5, 1, 0xffffff, 'center');      // no logo found: first letter
     svg.text(l[0], 32, y + 5, 1, VALUE);
-    svg.xpBar(130, y + 6, 280, pct / 100);
+    svg.hearts(150, y + 1, pct, i);
     svg.text(pct.toFixed(1) + '%', W - 12, y + 5, 1, TEXT, 'right');
   });
   return svg.toString(850);
