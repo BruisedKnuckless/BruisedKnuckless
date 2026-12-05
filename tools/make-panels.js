@@ -196,41 +196,41 @@ function languagesPanel(d) {
 }
 
 function contributionsPanel(d) {
-  const cols = Math.max(...d.days.map(x => x.col)) + 1, k = 1.5, b = 2;
-  const gx = 40, gy = 40, W = gx + cols * 18 + 10, H = gy + 7 * 18 + 34;
+  // The year is split into two stacked halves so each slot is about twice the size of a single-row grid.
+  const cols = Math.max(...d.days.map(x => x.col)) + 1, half = Math.ceil(cols / 2);
+  const gx = 30, W = gx + half * 18 + 10, secH = 12 + 7 * 18, top = [24, 24 + secH + 14];
+  const ly = top[1] + secH + 14, H = ly + 22;
   const total = d.days.reduce((s, x) => s + x.n, 0);
   const svg = new Svg(W, H, `Contribution activity: ${total} contributions in the last year, shown as Minecraft items in an inventory`);
   itemSymbols(svg);
-  svg.windowBox(0, 0, W, H, b);
-  svg.text('Contribution Activity', 10, 10, k, TEXT);
-  svg.text(`${total} contributions in the last year`, W - 10, 10, k, TEXT, 'right');
+  svg.windowBox(0, 0, W, H, 1);
+  svg.text('Contribution Activity', 9, 9, 1, TEXT);
+  svg.text(`${total} contributions in the last year`, W - 10, 9, 1, TEXT, 'right');
 
-  const starts = [];                                      // month names over the week where each month starts
-  for (let c = 0; c < cols; c++) {
-    const m = (d.days.find(x => x.col === c) || {}).date.slice(5, 7), p = c && (d.days.find(x => x.col === c - 1) || {}).date.slice(5, 7);
-    if (m !== p) starts.push([c, m]);
-  }
-  starts.forEach((s, i) => {
-    if (starts[i + 1] && starts[i + 1][0] - s[0] < 3) return;    // too close to the next label
-    svg.text(MONTHS[+s[1] - 1], gx + s[0] * 18 + 1, gy - 13, k, TEXT);
-  });
-  [[1, 'Mon'], [3, 'Wed'], [5, 'Fri']].forEach(r => svg.text(r[1], gx - 6, gy + r[0] * 18 + 4, k, TEXT, 'right'));
-
+  const month = c => { const x = d.days.find(y => y.col === c); return x ? +x.date.slice(5, 7) : 0; };
   const byPos = {}; d.days.forEach(x => { byPos[x.col + ',' + x.row] = x; });
-  for (let c = 0; c < cols; c++) for (let r = 0; r < 7; r++) {
-    const x = gx + c * 18, y = gy + r * 18, day = byPos[c + ',' + r];
-    svg.slot(x, y);
-    if (day && day.n > 0) svg.item(TIERS.filter(t => day.n >= t.from).pop().item, x + 1, y + 1, 1);
-  }
+  [0, 1].forEach(s => {
+    const c0 = s * half, y0 = top[s] + 12, starts = [];
+    for (let c = c0; c < c0 + half && c < cols; c++) if (c === c0 || month(c) !== month(c - 1)) starts.push(c);
+    starts.forEach((c, i) => {                              // month name over the week each month starts
+      if (starts[i + 1] && starts[i + 1] - c < 3) return;
+      svg.text(MONTHS[month(c) - 1], gx + (c - c0) * 18 + 1, top[s] + 1, 1, TEXT);
+    });
+    [[1, 'Mon'], [3, 'Wed'], [5, 'Fri']].forEach(r => svg.text(r[1], gx - 5, y0 + r[0] * 18 + 5, 1, TEXT, 'right'));
+    for (let c = c0; c < c0 + half; c++) for (let r = 0; r < 7; r++) {
+      const x = gx + (c - c0) * 18, y = y0 + r * 18, day = byPos[c + ',' + r];
+      svg.slot(x, y);                                       // slots after today stay empty
+      if (day && day.n > 0) svg.item(TIERS.filter(t => day.n >= t.from).pop().item, x + 1, y + 1, 1);
+    }
+  });
 
-  const ly = gy + 7 * 18 + 10;                            // key along the bottom
-  let x = W - 10;
+  let x = W - 10;                                           // key along the bottom
   for (const t of TIERS.slice().reverse()) {
-    x -= 18; svg.slot(x, ly - 4); svg.item(t.item, x + 1, ly - 3, 1);
-    x -= 4 + tw(t.label, k); svg.text(t.label, x, ly, k, TEXT); x -= 10;
+    x -= 18; svg.slot(x, ly - 5); svg.item(t.item, x + 1, ly - 4, 1);
+    x -= 4 + tw(t.label, 1); svg.text(t.label, x, ly, 1, TEXT); x -= 12;
   }
-  x -= 18; svg.slot(x, ly - 4); x -= 4 + tw('None', k); svg.text('None', x, ly, k, TEXT);
-  svg.text('Contributions per day:', x - 10, ly, k, TEXT, 'right');
+  x -= 18; svg.slot(x, ly - 5); x -= 4 + tw('None', 1); svg.text('None', x, ly, 1, TEXT);
+  svg.text('Contributions per day:', 9, ly, 1, TEXT);
   return svg.toString(850);
 }
 
