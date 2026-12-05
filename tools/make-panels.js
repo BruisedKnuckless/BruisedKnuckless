@@ -269,7 +269,23 @@ function inventoryPanel(d) {
   itemSymbols(svg);
   for (const k in ICONS) spriteSymbol(svg, 'icon-' + k, ICONS[k][0], ICONS[k][1]);
   for (const k in ARMOUR) spriteSymbol(svg, 'armour-' + k, ARMOUR[k], { o: 0x2a2a2a });
-  spriteSymbol(svg, 'steve-front', STEVE_FRONT, STEVE_COLOURS);
+  // Steve in separate parts so he can breathe: head, body, both arms and legs
+  const part = (r0, r1, c0, c1) => STEVE_FRONT.slice(r0, r1).map(r => r.slice(c0, c1));
+  spriteSymbol(svg, 'steve-head', part(0, 8, 4, 12), STEVE_COLOURS);
+  spriteSymbol(svg, 'steve-body', part(8, 20, 4, 12).concat(part(19, 20, 4, 12)), STEVE_COLOURS);   // one extra row hides behind the legs
+  spriteSymbol(svg, 'steve-arm-l', part(8, 20, 0, 4), STEVE_COLOURS);
+  spriteSymbol(svg, 'steve-arm-r', part(8, 20, 12, 16), STEVE_COLOURS);
+  spriteSymbol(svg, 'steve-legs', part(20, 32, 4, 12), STEVE_COLOURS);
+  svg.defs.push(`<style>
+@keyframes breathe { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-2px) } }
+@keyframes sway-l { 0%, 100% { transform: rotate(0deg) } 50% { transform: rotate(4deg) } }
+@keyframes sway-r { 0%, 100% { transform: rotate(0deg) } 50% { transform: rotate(-4deg) } }
+.breathe { animation: breathe 3.2s ease-in-out infinite; }
+.sway-l { animation: sway-l 3.2s ease-in-out infinite; }
+.sway-r { animation: sway-r 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .breathe, .sway-l, .sway-r { animation: none; } }
+</style>`);
+
   svg.windowBox(0, 0, W, H, 1);
 
   // Statistics, where Crafting sits in the real inventory
@@ -293,7 +309,17 @@ function inventoryPanel(d) {
   // Armour slots, the player preview with Steve facing straight out, and the off-hand slot, as in the game
   ['helmet', 'chest', 'legs', 'boots'].forEach((a, i) => { svg.slot(ax, top + i * SL, s); svg.item('armour-' + a, ax + s, top + i * SL + s, s); });
   svg.rect(px, top, 72, 4 * SL - 1, SLOT_D); svg.rect(px + 1, top + 1, 72, 4 * SL - 1, HI); svg.rect(px + 1, top + 1, 71, 4 * SL - 2, 0x000000);
-  svg.parts.push(`<use href="#steve-front" x="${r2(px + 36 - 24)}" y="${r2(top + 6)}" width="48" height="96"/>`);
+  const ox = px + 36 - 24, oy = top + 6, u = 3;          // Steve's top-left corner; one skin pixel = 3 units
+  const use = (id, x, y, w, h) => `<use href="#${id}" x="${r2(x)}" y="${r2(y)}" width="${w}" height="${h}"/>`;
+  svg.parts.push(
+    '<g class="breathe">',
+    `<g class="sway-l" style="transform-origin:${r2(ox + 3 * u)}px ${r2(oy + 9 * u)}px">${use('steve-arm-l', ox, oy + 8 * u, 4 * u, 12 * u)}</g>`,
+    `<g class="sway-r" style="transform-origin:${r2(ox + 13 * u)}px ${r2(oy + 9 * u)}px">${use('steve-arm-r', ox + 12 * u, oy + 8 * u, 4 * u, 12 * u)}</g>`,
+    use('steve-body', ox + 4 * u, oy + 8 * u, 8 * u, 13 * u),
+    use('steve-head', ox + 4 * u, oy, 8 * u, 8 * u),
+    '</g>',
+    use('steve-legs', ox + 4 * u, oy + 20 * u, 8 * u, 12 * u));        // legs stay planted, drawn over the body's extra row
+
   svg.slot(px + 74, top + 3 * SL, s); svg.item('armour-shield', px + 74 + s, top + 3 * SL + s, s);
 
   // Languages & Tools in the inventory: one labelled row per category, the last one in the hotbar
