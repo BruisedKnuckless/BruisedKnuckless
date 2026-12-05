@@ -94,12 +94,22 @@ Svg.prototype.xpText = function (t, x, y, k, align) {
   this.parts.push(`<path fill="#000000" d="${d}"/>`, `<path fill="${hex(XP)}" d="${textPath(t, x, y, k)}"/>`);
 };
 // A GUI window: black notched outline, light top-left bevel, dark bottom-right bevel
+// A rectangle with pixel-stepped rounded corners of radius r
+Svg.prototype.rrect = function (x, y, w, h, r, c) {
+  r = Math.max(0, Math.min(r, Math.floor(Math.min(w, h) / 2)));
+  for (let k = 0; k < r; k++) {
+    const inset = r - Math.round(Math.sqrt(r * r - (r - k - 0.5) * (r - k - 0.5)));
+    this.rect(x + inset, y + k, w - 2 * inset, 1, c); this.rect(x + inset, y + h - 1 - k, w - 2 * inset, 1, c);
+  }
+  this.rect(x, y + r, w, h - 2 * r, c);
+};
+// A GUI window with rounded corners: black outline, light top-left bevel, dark bottom-right bevel
 Svg.prototype.windowBox = function (x, y, w, h, b) {
-  this.rect(x + b, y, w - 2 * b, h, EDGE); this.rect(x, y + b, w, h - 2 * b, EDGE);
-  this.rect(x + b, y + b, w - 3 * b, h - 3 * b, HI);
-  this.rect(x + 3 * b, y + 3 * b, w - 4 * b, h - 4 * b, LO);
-  this.rect(x + b, y + h - 3 * b, b, b, GUI); this.rect(x + w - 3 * b, y + b, b, b, GUI);
-  this.rect(x + 3 * b, y + 3 * b, w - 6 * b, h - 6 * b, GUI);
+  const R = 6 * b;
+  this.rrect(x, y, w, h, R, EDGE);
+  this.rrect(x + b, y + b, w - 2 * b, h - 2 * b, R - b, LO);
+  this.rrect(x + b, y + b, w - 4 * b, h - 4 * b, R - b, HI);
+  this.rrect(x + 3 * b, y + 3 * b, w - 6 * b, h - 6 * b, R - 3 * b, GUI);
 };
 // An inventory slot is 18 units: dark top-left, white bottom-right, grey inside
 Svg.prototype.slot = function (x, y, s) {
@@ -198,34 +208,100 @@ function embedLogo(text, x, y, size, prefix) {
 
 // ---------------------------------------------------------------- panels
 
-function statsPanel(d) {
-  const W = 480, H = 132, svg = new Svg(W, H, `Statistics for ${d.user.name || d.user.login}`);
-  const total = d.days.reduce((s, x) => s + x.n, 0), active = d.days.filter(x => x.n > 0).length;
-  const best = d.days.reduce((b, x) => (x.n > b.n ? x : b), { n: 0 }), st = streaks(d.days);
-  svg.windowBox(0, 0, W, H, 1);
-  svg.text('Statistics', 8, 7, 1, TEXT);
+// Small 16x16 sprites drawn from rows of letters
+function spriteSymbol(svg, id, rows, colours) {
+  const d = {};
+  rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const c = colours[row[x]]; if (c === undefined) continue; (d[c] = d[c] || []).push(`M${x} ${y}h1v1h-1z`); } });
+  svg.defs.push(`<symbol id="${id}" viewBox="0 0 ${rows[0].length} ${rows.length}">` + Object.keys(d).map(c => `<path fill="${hex(+c)}" d="${d[c].join('')}"/>`).join('') + '</symbol>');
+}
+const ICONS = {
+  chest: [['................', '................', '.oooooooooooooo.', '.oCCCCCCCCCCCCo.', '.oCccccccccccCo.', '.oCCCCCCCCCCCCo.', '.ooooooLLoooooo.', '.oCCCCCLLCCCCCo.',
+    '.oCCCCCCCCCCCCo.', '.oCccccccccccCo.', '.oCCCCCCCCCCCCo.', '.occcccccccccco.', '.oooooooooooooo.', '................', '................', '................'],
+    { o: 0x2a1806, C: 0xb07a3a, c: 0x8a5a24, L: 0xd8d8d8 }],
+  star: [['................', '.......oo.......', '.......ww.......', '......owwo......', '......wwww......', '..oowwwwwwwwoo..', '...owwwwwwwwo...', '....owwwwwwo....',
+    '.....wwwwww.....', '....owwwwwwo....', '....wwwoowww....', '...owwo..owwo...', '...wwo....oww...', '..oo........oo..', '................', '................'],
+    { w: 0xf4ffff, o: 0x8fb8cc }],
+  book: [['................', '..oooooooooo....', '..oBBBBBBBBoo...', '..oBbbbbbbBopo..', '..oBBBBBBBBopo..', '..oBBBBBBBBopo..', '..oBBByyBBBopo..', '..oBBByyBBBopo..',
+    '..oBBBBBBBBopo..', '..oBBBBBBBBopo..', '..oBBBBBBBBopo..', '..oBBBBBBBBopo..', '..ooooooooooppo.', '...oppppppppppo.', '....oooooooooo..', '................'],
+    { o: 0x2a1406, B: 0x7a3b1a, b: 0x9a5428, y: 0xe0b030, p: 0xf1e5c6 }],
+  clock: [(() => {                                          // gold clock: day sky on top, night below
+    const rows = [];
+    for (let y = 0; y < 16; y++) { let r = ''; for (let x = 0; x < 16; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      r += d > 7 ? '.' : d > 6 ? 'o' : d > 5 ? 'Y' : (x === 7 || x === 8) && y >= 3 && y <= 8 ? 'h' : y < 8 ? 's' : 'n';
+    } rows.push(r); }
+    return rows;
+  })(), { o: 0x4a3600, Y: 0xf2c830, s: 0x7cc8ff, n: 0x23306a, h: 0x3a2a00 }],
+};
+const ARMOUR = {
+  helmet: ['................', '................', '....oooooooo....', '...o........o...', '..o..........o..', '..o..........o..', '..o...oooo...o..', '..o..o....o..o..', '..oooo....oooo..', '................', '................', '................', '................', '................', '................', '................'],
+  chest: ['................', '..ooo......ooo..', '.o...o....o...o.', '.o....oooo....o.', '.oo..........oo.', '..o..........o..', '...o........o...', '...o........o...', '...o........o...', '...o........o...', '...oooooooooo...', '................', '................', '................', '................', '................'],
+  legs: ['................', '...oooooooooo...', '...o........o...', '...o...oo...o...', '...o...oo...o...', '...o..o..o..o...', '...o..o..o..o...', '...o..o..o..o...', '...o..o..o..o...', '...oooo..oooo...', '................', '................', '................', '................', '................', '................'],
+  boots: ['................', '................', '................', '................', '..ooo......ooo..', '..o.o......o.o..', '..o.o......o.o..', '..o.o......o.o..', '.oo.o......o.oo.', '.o..o......o..o.', '.oooo......oooo.', '................', '................', '................', '................', '................'],
+};
+// Steve from the front, 16 x 32
+const STEVE_FRONT = [
+  '....HhHHHHhH....', '....HHHhHHHH....', '....HSSSSSSH....', '....SSSSSSSS....', '....SWBSSBWS....', '....SSSNNSSS....', '....SSMSSMSS....', '....SSMMMMSS....',
+  'dbblbbbSSbbbdbbl', 'dbblbbbbSbbbdbbl', 'dbbbbbbbbbbbdbbb', 'ddddbblbbbbbdddd', 'sSSSbbbbbbbbsSSS', 'sSSSbbbbblbbsSSS', 'sSSSbbbbbbbbsSSS', 'sSSSblbbbbbbsSSS',
+  'sSSSbbbbbbbbsSSS', 'sSSSbbbbbbbbsSSS', 'sSSSbbbbbbbbsSSS', 'ssSSddddddddssSS', '....qpppqppp....', '....qpppqppp....', '....qpppqppp....', '....qpppqppp....',
+  '....qpppqppp....', '....qpppqppp....', '....qpppqppp....', '....qpppqppp....', '....qpppqppp....', '....kKKKkKKK....', '....kKKKkKKK....', '....kkKKkkKK....'];
+const STEVE_COLOURS = { H: 0x332011, h: 0x45301b, S: 0xc1906f, s: 0xa87858, W: 0xffffff, B: 0x4a36b4, N: 0x9a6448, M: 0x6a4028,
+  b: 0x12a6c4, d: 0x0c86a2, l: 0x2bbcd8, p: 0x4a41b0, q: 0x383090, K: 0xa2a2a8, k: 0x7c7c84 };
 
-  svg.slot(8, 20, 2); steveFace(svg, 10, 22, 4);
-  svg.text(d.user.name || d.user.login, 48, 26, 2, VALUE);
-  svg.text('@' + d.user.login, 48, 46, 1, TEXT);
-
-  svg.xpText(String(total), 384, 21, 2, 'center');
-  svg.xpBar(300, 41, 168, active / d.days.length);
-  svg.text(`${active} of ${d.days.length} days active`, 384, 50, 1, TEXT, 'center');
-
+// One window like Minecraft's inventory: stats where Crafting is, armour slots and Steve on the right,
+// and Languages & Tools in the inventory rows below (the last category goes in the hotbar)
+function inventoryPanel(d) {
+  const W = 480, s = 1.5, SL = 18 * s, box = JSON.parse(read('tools/toolbox.json'));
+  const total = d.days.reduce((n, x) => n + x.n, 0), active = d.days.filter(x => x.n > 0).length, st = streaks(d.days);
   const joined = new Date(d.user.created_at), plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  const rows = [
-    ['Contributions (year)', String(total), 'Public repos', String(d.user.public_repos)],
-    ['Active days', String(active), 'Stars earned', String(d.stars)],
-    ['Current streak', plural(st.current, 'day'), 'Followers', String(d.user.followers)],
-    ['Longest streak', plural(st.longest, 'day'), 'Joined', `${MONTHS[joined.getUTCMonth()]} ${joined.getUTCFullYear()}`],
+  const top = 22, invTop = top + 4 * SL + 22, rowsMain = box.length - 1, hotbarTop = invTop + 12 + rowsMain * SL + 7;
+  const H = hotbarTop + SL + 10;
+  const svg = new Svg(W, H, `Inventory of ${d.user.name || d.user.login}: ${total} contributions in the last year, ${active} active days, ` +
+    `streak ${st.current} (longest ${st.longest}), ${d.user.public_repos} public repos, ${d.stars} stars, ${d.user.followers} followers. Languages and tools: ` +
+    box.map(c => `${c.category}: ${c.items.map(i => i[0]).join(', ')}`).join('; '));
+  itemSymbols(svg);
+  for (const k in ICONS) spriteSymbol(svg, 'icon-' + k, ICONS[k][0], ICONS[k][1]);
+  for (const k in ARMOUR) spriteSymbol(svg, 'armour-' + k, ARMOUR[k], { o: 0xa9a9a9 });
+  spriteSymbol(svg, 'steve-front', STEVE_FRONT, STEVE_COLOURS);
+  svg.windowBox(0, 0, W, H, 1);
+
+  // Statistics, where Crafting sits in the real inventory
+  svg.text('Statistics', 10, 8, 1, TEXT);
+  const stats = [
+    ['diamond', 'Contributions', String(total)], ['icon-clock', 'Active days', `${active} of ${d.days.length}`],
+    ['emerald', 'Current streak', plural(st.current, 'day')], ['gold', 'Longest streak', plural(st.longest, 'day')],
+    ['icon-chest', 'Public repos', String(d.user.public_repos)], ['icon-star', 'Stars earned', String(d.stars)],
+    ['head', 'Followers', String(d.user.followers)], ['icon-book', 'Joined', `${MONTHS[joined.getUTCMonth()]} ${joined.getUTCFullYear()}`],
   ];
-  rows.forEach((r, i) => {
-    const y = 66 + i * 14;
-    svg.rect(8, y - 3, W - 16, 13, i % 2 ? 0xbdbdbd : 0xb3b3b3);
-    svg.text(r[0], 14, y, 1, TEXT); svg.text(r[1], W / 2 - 10, y, 1, VALUE, 'right');
-    svg.rect(W / 2 - 1, y - 3, 2, 13, GUI);
-    svg.text(r[2], W / 2 + 10, y, 1, TEXT); svg.text(r[3], W - 14, y, 1, VALUE, 'right');
+  stats.forEach((t, i) => {
+    const x = 10 + Math.floor(i / 4) * 172, y = top + (i % 4) * SL;
+    svg.slot(x, y, s);
+    if (t[0] === 'head') steveFace(svg, x + s + 2, y + s + 2, 2.5);
+    else svg.item(t[0], x + s, y + s, s);
+    svg.text(t[1], x + SL + 6, y + 6, 1, TEXT);
+    svg.text(t[2], x + SL + 6, y + 16, 1, VALUE);
+  });
+
+  // Armour slots and the player preview, Steve facing straight out
+  const px = W - 10 - 72, ax = px - 2 - SL;
+  ['helmet', 'chest', 'legs', 'boots'].forEach((a, i) => { svg.slot(ax, top + i * SL, s); svg.item('armour-' + a, ax + s, top + i * SL + s, s); });
+  svg.rect(px, top, 72, 4 * SL - 1, SLOT_D); svg.rect(px + 1, top + 1, 72, 4 * SL - 1, HI); svg.rect(px + 1, top + 1, 71, 4 * SL - 2, 0x000000);
+  svg.parts.push(`<use href="#steve-front" x="${r2(px + 36 - 24)}" y="${r2(top + 6)}" width="48" height="96"/>`);
+
+  // Languages & Tools in the inventory: one labelled row per category, the last one in the hotbar
+  svg.text('Languages & Tools', 10, invTop, 1, TEXT);
+  const cols = Math.floor((W - 10 - 138) / SL);
+  box.forEach((cat, n) => {
+    const hot = n === box.length - 1, y = hot ? hotbarTop : invTop + 12 + n * SL;
+    svg.text(cat.category, 12, y + 10, 1, VALUE);
+    for (let c = 0; c < cols; c++) {
+      const x = W - 10 - cols * SL + c * SL;
+      svg.slot(x, y, s);
+      const it = cat.items[c]; if (!it) continue;
+      const logo = read(`tools/logos/toolbox/${it[1]}.svg`);
+      if (logo) svg.parts.push(embedLogo(logo, x + s + 2, y + s + 2, 16 * s - 4, `t${n}-${c}`));
+      else svg.text(it[0][0], x + SL / 2, y + 9, 1, 0xffffff, 'center');
+    }
   });
   return svg.toString(850);
 }
@@ -289,35 +365,15 @@ function contributionsPanel(d) {
   return svg.toString(850);
 }
 
-// Languages & Tools as a chest: each category is a labelled row of big inventory slots holding the logos
-function toolboxPanel() {
-  const box = JSON.parse(read('tools/toolbox.json')), s = 1.5, slotW = 18 * s, colW = 226, rowH = 52;
-  const W = 480, H = 22 + Math.ceil(box.length / 2) * rowH + 4;
-  const svg = new Svg(W, H, 'Languages and tools: ' + box.map(c => `${c.category}: ${c.items.map(i => i[0]).join(', ')}`).join('; '));
-  svg.windowBox(0, 0, W, H, 1);
-  svg.text('Languages & Tools', 8, 7, 1, TEXT);
-  box.forEach((cat, n) => {
-    const x0 = 9 + (n % 2) * (colW + 12), y0 = 22 + Math.floor(n / 2) * rowH;
-    svg.text(cat.category, x0, y0, 1, VALUE);
-    cat.items.forEach((it, i) => {
-      const x = x0 + i * slotW, y = y0 + 12;
-      svg.slot(x, y, s);
-      const logo = read(`tools/logos/toolbox/${it[1]}.svg`);
-      if (logo) svg.parts.push(embedLogo(logo, x + s + 2, y + s + 2, 16 * s - 4, `t${n}-${i}`));
-      else svg.text(it[0][0], x + slotW / 2, y + 9, 1, 0xffffff, 'center');
-    });
-  });
-  return svg.toString(850);
-}
 
 // A Minecraft menu button with a label
 function button(label) {
   const W = 200, H = 20, svg = new Svg(W, H, label);
-  svg.rect(0, 0, W, H, EDGE);
-  svg.rect(1, 1, W - 2, H - 2, 0x6f6f6f);
-  svg.rect(1, 1, W - 2, 1, 0xa8a8a8); svg.rect(1, 1, 1, H - 3, 0xa8a8a8);
-  svg.rect(1, H - 3, W - 2, 2, 0x4c4c4c); svg.rect(W - 2, 2, 1, H - 4, 0x575757);
-  for (let i = 0; i < 60; i++) { const px = 3 + (i * 37) % (W - 6), py = 3 + (i * 5) % (H - 7); svg.rect(px, py, 2, 1, i % 3 ? 0x777777 : 0x666666); }
+  svg.rrect(0, 0, W, H, 4, EDGE);
+  svg.rrect(1, 1, W - 2, H - 2, 3, 0x4c4c4c);
+  svg.rrect(1, 1, W - 3, H - 4, 3, 0xa8a8a8);
+  svg.rrect(2, 2, W - 4, H - 6, 2, 0x6f6f6f);
+  for (let i = 0; i < 60; i++) { const px = 4 + (i * 37) % (W - 10), py = 3 + (i * 5) % (H - 8); svg.rect(px, py, 2, 1, i % 3 ? 0x777777 : 0x666666); }
   svg.text(label, W / 2 + 1, 7, 1, 0x3e3e3e, 'center');
   svg.text(label, W / 2, 6, 1, 0xffffff, 'center');
   return svg.toString(300);
@@ -326,12 +382,11 @@ function button(label) {
 function run() {
 
   const d = loadData();
-  write('assets/stats.svg', statsPanel(d));
+  write('assets/inventory.svg', inventoryPanel(d));
   write('assets/languages.svg', languagesPanel(d));
   write('assets/contributions.svg', contributionsPanel(d));
-  write('assets/toolbox.svg', toolboxPanel());
   write('assets/button-linkedin.svg', button('Connect on LinkedIn'));
   write('assets/button-email.svg', button('Send me an Email'));
   const st = streaks(d.days);
-  return `wrote assets/stats.svg, languages.svg, contributions.svg (${d.days.length} days, ${d.days.reduce((s, x) => s + x.n, 0)} contributions, streak ${st.current}/${st.longest})`;
+  return `wrote assets/inventory.svg, languages.svg, contributions.svg, buttons (${d.days.length} days, ${d.days.reduce((s, x) => s + x.n, 0)} contributions, streak ${st.current}/${st.longest})`;
 }

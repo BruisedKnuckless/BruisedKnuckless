@@ -663,8 +663,16 @@ function makeGif(path) {
   const pal = buildPalette(hist), map = makeMapper(pal), o = gifStart(W * SCALE, H * SCALE, pal, true), step = 100 / FPS;
   let prev = null, pending = null;
   const write = () => { if (pending) gifFrame(o, pending.idx, W, pending.x0, pending.y0, pending.x1, pending.y1, SCALE, pending.delay); };
+  // Rounded corners: these pixels stay transparent (index 255) in every frame
+  const R = 6, corners = [];
+  for (let k = 0; k < R; k++) {
+    const inset = R - Math.round(Math.sqrt(R * R - (R - k - 0.5) * (R - k - 0.5)));
+    for (let i = 0; i < inset; i++) for (const y of [k, H - 1 - k]) for (const x of [i, W - 1 - i]) corners.push(y * W + x);
+  }
   for (const s of shots) {
     const idx = map(s);
+    for (const i of corners) idx[i] = 255;
+
     if (!prev) { pending = { idx: idx, x0: 0, y0: 0, x1: W, y1: H, delay: step }; prev = idx; continue; }
     let x0 = W, y0 = H, x1 = 0, y1 = 0; const d = new Uint8Array(W * H).fill(255);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (idx[i] !== prev[i]) { d[i] = idx[i]; if (x < x0) x0 = x; if (x >= x1) x1 = x + 1; if (y < y0) y0 = y; if (y >= y1) y1 = y + 1; } }
