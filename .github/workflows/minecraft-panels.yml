@@ -2,11 +2,16 @@ name: Update Minecraft panels
 
 on:
   schedule:
-    - cron: "23 2 * * *"   # every day at 02:23 UTC
+    - cron: "23 * * * *"   # every hour, at 23 minutes past
   workflow_dispatch:        # plus a "Run workflow" button on the Actions tab
 
 permissions:
   contents: write
+
+# Never run two updates at once; a new one waits for the previous to finish
+concurrency:
+  group: minecraft-panels
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -31,5 +36,6 @@ jobs:
             echo "Panels unchanged"
           else
             git commit -m "Update Minecraft panels"
+            git pull --rebase origin "${GITHUB_REF_NAME}"   # in case you pushed something meanwhile
             git push
           fi
