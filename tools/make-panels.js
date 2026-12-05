@@ -233,11 +233,18 @@ const ICONS = {
     return rows;
   })(), { o: 0x4a3600, Y: 0xf2c830, s: 0x7cc8ff, n: 0x23306a, h: 0x3a2a00 }],
 };
+// Empty armour and off-hand slot icons, traced from the game's inventory
 const ARMOUR = {
-  helmet: ['................', '................', '....oooooooo....', '...o........o...', '..o..........o..', '..o..........o..', '..o...oooo...o..', '..o..o....o..o..', '..oooo....oooo..', '................', '................', '................', '................', '................', '................', '................'],
-  chest: ['................', '..ooo......ooo..', '.o...o....o...o.', '.o....oooo....o.', '.oo..........oo.', '..o..........o..', '...o........o...', '...o........o...', '...o........o...', '...o........o...', '...oooooooooo...', '................', '................', '................', '................', '................'],
-  legs: ['................', '...oooooooooo...', '...o........o...', '...o...oo...o...', '...o...oo...o...', '...o..o..o..o...', '...o..o..o..o...', '...o..o..o..o...', '...o..o..o..o...', '...oooo..oooo...', '................', '................', '................', '................', '................', '................'],
-  boots: ['................', '................', '................', '................', '..ooo......ooo..', '..o.o......o.o..', '..o.o......o.o..', '..o.o......o.o..', '.oo.o......o.oo.', '.o..o......o..o.', '.oooo......oooo.', '................', '................', '................', '................', '................'],
+  helmet: ['................', '................', '................', '....oooooooo....', '...o........o...', '..o..........o..', '..o..........o..', '..o..........o..',
+    '..o..oo..oo..o..', '..o..........o..', '..o..........o..', '...o........o...', '....o......o....', '.....oooooo.....', '................', '................'],
+  chest: ['................', '................', '...oooooooooo...', '..o..........o..', '.o............o.', '.o............o.', '.oo..........oo.', '..o..........o..',
+    '..o..........o..', '..o..........o..', '..o..........o..', '...o........o...', '...o........o...', '....oooooooo....', '................', '................'],
+  legs: ['................', '................', '...oooooooooo...', '...o........o...', '...o........o...', '...o...oo...o...', '...o..o..o..o...', '...o..o..o..o...',
+    '...o..o..o..o...', '...o..o..o..o...', '...o..o..o..o...', '...o..o..o..o...', '...o..o..o..o...', '...oooo..oooo...', '................', '................'],
+  boots: ['................', '................', '................', '...ooo....ooo...', '...o.o....o.o...', '...o.o....o.o...', '...o.o....o.o...', '...o.o....o.o...',
+    '...o.o....o.o...', '..oo.o....o.oo..', '.o...o....o...o.', '.o...o....o...o.', '.ooooo....ooooo.', '................', '................', '................'],
+  shield: ['................', '................', '.......oo.......', '.....oo..oo.....', '..ooo......ooo..', '..o..........o..', '..o..........o..', '..o..........o..',
+    '...o........o...', '...o........o...', '....o......o....', '.....o....o.....', '......o..o......', '.......oo.......', '................', '................'],
 };
 // Steve from the front, 16 x 32
 const STEVE_FRONT = [
@@ -245,8 +252,8 @@ const STEVE_FRONT = [
   'dbblbbbSSbbbdbbl', 'dbblbbbbSbbbdbbl', 'dbbbbbbbbbbbdbbb', 'ddddbblbbbbbdddd', 'sSSSbbbbbbbbsSSS', 'sSSSbbbbblbbsSSS', 'sSSSbbbbbbbbsSSS', 'sSSSblbbbbbbsSSS',
   'sSSSbbbbbbbbsSSS', 'sSSSbbbbbbbbsSSS', 'sSSSbbbbbbbbsSSS', 'ssSSddddddddssSS', '....qpppqppp....', '....qpppqppp....', '....qpppqppp....', '....qpppqppp....',
   '....qpppqppp....', '....qpppqppp....', '....qpppqppp....', '....qpppqppp....', '....qpppqppp....', '....kKKKkKKK....', '....kKKKkKKK....', '....kkKKkkKK....'];
-const STEVE_COLOURS = { H: 0x332011, h: 0x45301b, S: 0xc1906f, s: 0xa87858, W: 0xffffff, B: 0x4a36b4, N: 0x9a6448, M: 0x6a4028,
-  b: 0x12a6c4, d: 0x0c86a2, l: 0x2bbcd8, p: 0x4a41b0, q: 0x383090, K: 0xa2a2a8, k: 0x7c7c84 };
+const STEVE_COLOURS = { H: 0x2f200d, h: 0x3f2a14, S: 0xb4846d, s: 0x9c6e57, W: 0xffffff, B: 0x523d89, N: 0x6a4030, M: 0x5c3a28,
+  b: 0x00a8a8, d: 0x008c8c, l: 0x1cb8b8, p: 0x463aa5, q: 0x3a3089, K: 0x6b6b6b, k: 0x575757 };
 
 // One window like Minecraft's inventory: stats where Crafting is, armour slots and Steve on the right,
 // and Languages & Tools in the inventory rows below (the last category goes in the hotbar)
@@ -261,12 +268,13 @@ function inventoryPanel(d) {
     box.map(c => `${c.category}: ${c.items.map(i => i[0]).join(', ')}`).join('; '));
   itemSymbols(svg);
   for (const k in ICONS) spriteSymbol(svg, 'icon-' + k, ICONS[k][0], ICONS[k][1]);
-  for (const k in ARMOUR) spriteSymbol(svg, 'armour-' + k, ARMOUR[k], { o: 0xa9a9a9 });
+  for (const k in ARMOUR) spriteSymbol(svg, 'armour-' + k, ARMOUR[k], { o: 0x2a2a2a });
   spriteSymbol(svg, 'steve-front', STEVE_FRONT, STEVE_COLOURS);
   svg.windowBox(0, 0, W, H, 1);
 
   // Statistics, where Crafting sits in the real inventory
-  svg.text('Statistics', 10, 8, 1, TEXT);
+  const ax = 10, px = ax + SL + 2, sx = px + 72 + 2 + SL + 14;   // armour column, player box, statistics
+  svg.text('Statistics', sx, 8, 1, TEXT);
   const stats = [
     ['diamond', 'Contributions', String(total)], ['icon-clock', 'Active days', `${active} of ${d.days.length}`],
     ['emerald', 'Current streak', plural(st.current, 'day')], ['gold', 'Longest streak', plural(st.longest, 'day')],
@@ -274,7 +282,7 @@ function inventoryPanel(d) {
     ['head', 'Followers', String(d.user.followers)], ['icon-book', 'Joined', `${MONTHS[joined.getUTCMonth()]} ${joined.getUTCFullYear()}`],
   ];
   stats.forEach((t, i) => {
-    const x = 10 + Math.floor(i / 4) * 172, y = top + (i % 4) * SL;
+    const x = sx + Math.floor(i / 4) * Math.floor((W - 10 - sx) / 2), y = top + (i % 4) * SL;
     svg.slot(x, y, s);
     if (t[0] === 'head') steveFace(svg, x + s + 2, y + s + 2, 2.5);
     else svg.item(t[0], x + s, y + s, s);
@@ -282,11 +290,11 @@ function inventoryPanel(d) {
     svg.text(t[2], x + SL + 6, y + 16, 1, VALUE);
   });
 
-  // Armour slots and the player preview, Steve facing straight out
-  const px = W - 10 - 72, ax = px - 2 - SL;
+  // Armour slots, the player preview with Steve facing straight out, and the off-hand slot, as in the game
   ['helmet', 'chest', 'legs', 'boots'].forEach((a, i) => { svg.slot(ax, top + i * SL, s); svg.item('armour-' + a, ax + s, top + i * SL + s, s); });
   svg.rect(px, top, 72, 4 * SL - 1, SLOT_D); svg.rect(px + 1, top + 1, 72, 4 * SL - 1, HI); svg.rect(px + 1, top + 1, 71, 4 * SL - 2, 0x000000);
   svg.parts.push(`<use href="#steve-front" x="${r2(px + 36 - 24)}" y="${r2(top + 6)}" width="48" height="96"/>`);
+  svg.slot(px + 74, top + 3 * SL, s); svg.item('armour-shield', px + 74 + s, top + 3 * SL + s, s);
 
   // Languages & Tools in the inventory: one labelled row per category, the last one in the hotbar
   svg.text('Languages & Tools', 10, invTop, 1, TEXT);
