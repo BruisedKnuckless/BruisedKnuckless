@@ -1,0 +1,156 @@
+[
+ {
+  "category": "Programming Languages",
+  "items": [
+   [
+    "JavaScript",
+    "javascript"
+   ],
+   [
+    "TypeScript",
+    "typescript"
+   ],
+   [
+    "Python",
+    "python"
+   ],
+   [
+    "Java",
+    "java"
+   ],
+   [
+    "C++",
+    "cplusplus"
+   ],
+   [
+    "PHP",
+    "php"
+   ]
+  ]
+ },
+ {
+  "category": "Frontend",
+  "items": [
+   [
+    "React",
+    "react"
+   ],
+   [
+    "Next.js",
+    "nextjs"
+   ],
+   [
+    "HTML5",
+    "html5"
+   ],
+   [
+    "CSS3",
+    "css3"
+   ],
+   [
+    "Tailwind CSS",
+    "tailwindcss"
+   ],
+   [
+    "Bootstrap",
+    "bootstrap"
+   ]
+  ]
+ },
+ {
+  "category": "Backend",
+  "items": [
+   [
+    "Node.js",
+    "nodejs"
+   ],
+   [
+    "Express.js",
+    "expressjs"
+   ]
+  ]
+ },
+ {
+  "category": "Database",
+  "items": [
+   [
+    "MySQL",
+    "mysql"
+   ],
+   [
+    "PostgreSQL",
+    "postgresql"
+   ],
+   [
+    "MongoDB",
+    "mongodb"
+   ],
+   [
+    "Redis",
+    "redis"
+   ],
+   [
+    "SQLite",
+    "sqlite"
+   ]
+  ]
+ },
+ {
+  "category": "DevOps & Cloud",
+  "items": [
+   [
+    "Docker",
+    "docker"
+   ],
+   [
+    "Kubernetes",
+    "kubernetes"
+   ],
+   [
+    "AWS",
+    "aws"
+   ],
+   [
+    "Google Cloud",
+    "googlecloud"
+   ],
+   [
+    "Azure",
+    "azure"
+   ],
+   [
+    "Jenkins",
+    "jenkins"
+   ]
+  ]
+ },
+ {
+  "category": "Tools",
+  "items": [
+   [
+    "Git",
+    "git"
+   ],
+   [
+    "VS Code",
+    "vscode"
+   ],
+   [
+    "Figma",
+    "figma"
+   ],
+   [
+    "Postman",
+    "postman"
+   ],
+   [
+    "Webpack",
+    "webpack"
+   ],
+   [
+    "Vite",
+    "vite"
+   ]
+  ]
+ }
+]

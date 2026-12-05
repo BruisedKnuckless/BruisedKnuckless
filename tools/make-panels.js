@@ -59,11 +59,11 @@ function streaks(days) {
 
 // ---------------------------------------------------------------- SVG pieces
 function Svg(w, h, title) {
-  this.w = w; this.h = h; this.title = title; this.parts = []; this.defs = [];
+  this.w = w; this.h = h; this.title = String(title).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); this.parts = []; this.defs = [];
 }
 Svg.prototype.rect = function (x, y, w, h, c) { this.parts.push(`<rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" fill="${hex(c)}"/>`); };
 Svg.prototype.toString = function (pxWidth) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${pxWidth}" height="${Math.round(pxWidth * this.h / this.w)}" viewBox="0 0 ${this.w} ${this.h}" shape-rendering="crispEdges" role="img" aria-label="${this.title}">\n<title>${this.title}</title>\n<defs>\n${this.defs.join('\n')}\n</defs>\n${this.parts.join('\n')}\n</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${pxWidth}" height="${Math.round(pxWidth * this.h / this.w)}" viewBox="0 0 ${this.w} ${this.h}" shape-rendering="crispEdges" role="img" aria-label="${this.title}">\n<title>${this.title}</title>\n<defs>\n${this.defs.join('\n')}\n</defs>\n${this.parts.join('\n')}\n</svg>\n`;
 };
 // Pixel lettering as one path; k = size of one font pixel
 function textPath(t, x, y, k) {
@@ -139,7 +139,33 @@ function steveFace(svg, x, y, s) {
   rows.forEach((r, j) => { for (let i = 0; i < 8; i++) svg.rect(x + i * s, y + j * s, s, s, c[r[i]]); });
 }
 
+// Puts a downloaded logo SVG inside a panel at (x, y), size x size. Each logo's ids and CSS classes get
+// their own prefix so logos can't restyle each other, and colours set on the outer <svg> tag are kept.
+function embedLogo(text, x, y, size, prefix) {
+  text = text.replace(/<\?xml[\s\S]*?\?>|<!DOCTYPE[\s\S]*?>|<!--[\s\S]*?-->/g, '')
+    .replace(/<metadata[\s\S]*?<\/metadata>/g, '')                              // editor leftovers (Inkscape etc.)
+    .replace(/<(sodipodi|inkscape):[\w-]+\b[^>]*?\/>/g, '')
+    .replace(/<(sodipodi|inkscape):([\w-]+)\b[\s\S]*?<\/\1:\2>/g, '')
+    .replace(/\s(?:sodipodi|inkscape):[\w-]+="[^"]*"/g, '');
+
+  const root = (text.match(/<svg\b([^>]*)>/) || [0, ''])[1];
+  const attr = n => (root.match(new RegExp('(?:^|\\s)' + n + '="([^"]*)"')) || [])[1];
+  const num = v => parseFloat(String(v || '').replace(/px$/, ''));
+  const vb = attr('viewBox') || `0 0 ${num(attr('width')) || 128} ${num(attr('height')) || 128}`;
+  const keep = ['fill', 'fill-rule', 'clip-rule', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'opacity']
+    .filter(n => attr(n) !== undefined).map(n => ` ${n}="${attr(n)}"`).join('');
+  let inner = text.replace(/^[\s\S]*?<svg\b[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+  inner = inner
+    .replace(/\bid="([^"]+)"/g, `id="${prefix}-$1"`)
+    .replace(/url\(#([^)]+)\)/g, `url(#${prefix}-$1)`)
+    .replace(/((?:xlink:)?href)="#([^"]+)"/g, `$1="#${prefix}-$2"`)
+    .replace(/\bclass="([^"]+)"/g, (m, c) => `class="${c.trim().split(/\s+/).map(k => prefix + '-' + k).join(' ')}"`)
+    .replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/g, (m, a, css, b) => a + css.replace(/\.(-?[A-Za-z_][\w-]*)/g, `.${prefix}-$1`) + b);
+  return `<svg x="${r2(x)}" y="${r2(y)}" width="${r2(size)}" height="${r2(size)}" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision"${keep}>${inner}</svg>`;
+}
+
 // ---------------------------------------------------------------- panels
+
 function statsPanel(d) {
   const W = 480, H = 132, svg = new Svg(W, H, `Statistics for ${d.user.name || d.user.login}`);
   const total = d.days.reduce((s, x) => s + x.n, 0), active = d.days.filter(x => x.n > 0).length;
@@ -183,11 +209,8 @@ function languagesPanel(d) {
     const y = 22 + i * 22, pct = 100 * l[1] / sum;
     svg.slot(8, y);
     const slug = names[l[0]] || l[0].toLowerCase().replace(/[^a-z0-9]/g, ''), logo = read(`tools/logos/${slug}-original.svg`);
-    if (logo) {
-      const vb = (logo.match(/viewBox="([^"]+)"/) || [0, '0 0 128 128'])[1];
-      const inner = logo.replace(/<\?xml[^>]*>/, '').replace(/^[\s\S]*?<svg\b[^>]*>/, '').replace(/<\/svg>\s*$/, '');
-      svg.parts.push(`<svg x="10" y="${y + 2}" width="14" height="14" viewBox="${vb}" shape-rendering="geometricPrecision">${inner}</svg>`);
-    } else svg.text(l[0][0], 17, y + 5, 1, 0xffffff, 'center');      // no logo found: first letter
+    if (logo) svg.parts.push(embedLogo(logo, 10, y + 2, 14, 'lang' + i));
+    else svg.text(l[0][0], 17, y + 5, 1, 0xffffff, 'center');      // no logo found: first letter
     svg.text(l[0], 32, y + 5, 1, VALUE);
     svg.xpBar(130, y + 6, 280, pct / 100);
     svg.text(pct.toFixed(1) + '%', W - 12, y + 5, 1, TEXT, 'right');
@@ -234,11 +257,49 @@ function contributionsPanel(d) {
   return svg.toString(850);
 }
 
+// Languages & Tools as a chest: each category is a labelled row of big inventory slots holding the logos
+function toolboxPanel() {
+  const box = JSON.parse(read('tools/toolbox.json')), s = 1.5, slotW = 18 * s, colW = 226, rowH = 52;
+  const W = 480, H = 22 + Math.ceil(box.length / 2) * rowH + 4;
+  const svg = new Svg(W, H, 'Languages and tools: ' + box.map(c => `${c.category}: ${c.items.map(i => i[0]).join(', ')}`).join('; '));
+  svg.windowBox(0, 0, W, H, 1);
+  svg.text('Languages & Tools', 8, 7, 1, TEXT);
+  box.forEach((cat, n) => {
+    const x0 = 9 + (n % 2) * (colW + 12), y0 = 22 + Math.floor(n / 2) * rowH;
+    svg.text(cat.category, x0, y0, 1, VALUE);
+    cat.items.forEach((it, i) => {
+      const x = x0 + i * slotW, y = y0 + 12;
+      svg.slot(x, y, s);
+      const logo = read(`tools/logos/toolbox/${it[1]}.svg`);
+      if (logo) svg.parts.push(embedLogo(logo, x + s + 2, y + s + 2, 16 * s - 4, `t${n}-${i}`));
+      else svg.text(it[0][0], x + slotW / 2, y + 9, 1, 0xffffff, 'center');
+    });
+  });
+  return svg.toString(850);
+}
+
+// A Minecraft menu button with a label
+function button(label) {
+  const W = 200, H = 20, svg = new Svg(W, H, label);
+  svg.rect(0, 0, W, H, EDGE);
+  svg.rect(1, 1, W - 2, H - 2, 0x6f6f6f);
+  svg.rect(1, 1, W - 2, 1, 0xa8a8a8); svg.rect(1, 1, 1, H - 3, 0xa8a8a8);
+  svg.rect(1, H - 3, W - 2, 2, 0x4c4c4c); svg.rect(W - 2, 2, 1, H - 4, 0x575757);
+  for (let i = 0; i < 60; i++) { const px = 3 + (i * 37) % (W - 6), py = 3 + (i * 5) % (H - 7); svg.rect(px, py, 2, 1, i % 3 ? 0x777777 : 0x666666); }
+  svg.text(label, W / 2 + 1, 7, 1, 0x3e3e3e, 'center');
+  svg.text(label, W / 2, 6, 1, 0xffffff, 'center');
+  return svg.toString(300);
+}
+
 function run() {
+
   const d = loadData();
   write('assets/stats.svg', statsPanel(d));
   write('assets/languages.svg', languagesPanel(d));
   write('assets/contributions.svg', contributionsPanel(d));
+  write('assets/toolbox.svg', toolboxPanel());
+  write('assets/button-linkedin.svg', button('Connect on LinkedIn'));
+  write('assets/button-email.svg', button('Send me an Email'));
   const st = streaks(d.days);
   return `wrote assets/stats.svg, languages.svg, contributions.svg (${d.days.length} days, ${d.days.reduce((s, x) => s + x.n, 0)} contributions, streak ${st.current}/${st.longest})`;
 }
