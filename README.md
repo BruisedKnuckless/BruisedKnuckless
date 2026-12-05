@@ -17,6 +17,6 @@
 </p>
 
 <p align="center">
-  <a href="https://www.linkedin.com/in/your-handle"><img src="assets/button-linkedin.svg" width="300" alt="Connect on LinkedIn" /></a>
-  <a href="mailto:you@example.com"><img src="assets/button-email.svg" width="300" alt="Send me an email" /></a>
+  <a href="https://www.linkedin.com/in/viraj-wanjari-1705462b8/"><img src="assets/button-linkedin.svg" width="300" alt="Connect on LinkedIn" /></a>
+  <a href="mailto:virajwanjari123@gmail.com"><img src="assets/button-email.svg" width="300" alt="Send me an email" /></a>
 </p>
